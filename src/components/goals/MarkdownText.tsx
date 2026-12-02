@@ -1,4 +1,5 @@
 import { Fragment, type CSSProperties, type ReactNode } from 'react'
+import { fileMetaLine, type AttachmentMeta } from '~/lib/journal-meta'
 import { parseBlocks, parseInline, type Inline, type MediaKind } from '~/lib/markdown'
 import MentionText from './MentionText'
 
@@ -8,6 +9,8 @@ export interface MarkdownAttachment {
   url: string
   fileName: string
   fileType: string
+  /** When and where it was taken, a caption: drawn under it. */
+  meta?: AttachmentMeta | null
 }
 
 const kindOf = (fileType: string): MediaKind =>
@@ -43,14 +46,37 @@ export default function MarkdownText({
   text,
   attachments = [],
   link = false,
+  day,
+  formatDay,
 }: {
   text: string
   attachments?: readonly MarkdownAttachment[]
   link?: boolean
+  /** The day the text belongs to: a file taken on another day shows its date. */
+  day?: string
+  formatDay?: (day: string) => string
 }) {
   const byKind = (kind: MediaKind, n: number) => attachments.filter((a) => kindOf(a.fileType) === kind)[n - 1]
 
   const media = (kind: MediaKind, n: number, raw: string, key: number | string): ReactNode => {
+    const file = byKind(kind, n)
+    const line = file && kind !== 'other' ? fileMetaLine(file.meta, day, formatDay) : ''
+    const drawn = drawMedia(kind, n, raw, key)
+    if (!line) return drawn
+    return (
+      <figure key={key} className="my-1">
+        {drawn}
+        <figcaption
+          className="mt-0.5"
+          style={{ fontFamily: 'var(--font-ui)', fontSize: 12, lineHeight: 1.4, color: 'var(--ink-3)' }}
+        >
+          {line}
+        </figcaption>
+      </figure>
+    )
+  }
+
+  const drawMedia = (kind: MediaKind, n: number, raw: string, key: number | string): ReactNode => {
     const file = byKind(kind, n)
     if (!file) {
       return (

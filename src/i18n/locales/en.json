@@ -517,7 +517,12 @@
     "noResults": "Nothing found.",
     "picturesOnly": "Pictures",
     "mediaTooLarge": "{{name}} is over 1 GB",
-    "showMore": "Show more ({{count}})"
+    "showMore": "Show more ({{count}})",
+    "writtenAt": "Written at {{time}}",
+    "steps_one": "{{formatted}} step",
+    "steps_other": "{{formatted}} steps",
+    "importedFrom": "From {{app}}",
+    "untag": "Take {{name}} off this day"
   },
   "personBids": {
     "sectionTitle": "Next bids",

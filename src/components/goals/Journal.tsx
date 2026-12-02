@@ -1,10 +1,23 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import { useEffect, useRef, useState } from 'react'
-import { ChevronLeft, ChevronRight, Image as ImageIcon, Plus, Search, Trash2, X } from 'lucide-react'
+import {
+  ChevronLeft,
+  ChevronRight,
+  Clock,
+  CloudSun,
+  Footprints,
+  Image as ImageIcon,
+  MapPin,
+  Plus,
+  Search,
+  Trash2,
+  X,
+} from 'lucide-react'
 import toast from 'react-hot-toast'
 import { useTranslation } from 'react-i18next'
 import { shiftDay } from '~/lib/journal'
+import { fileMetaLine, mapUrl, shortPlace, sourceName, weatherLabel } from '~/lib/journal-meta'
 import { previewOf } from '~/lib/markdown'
 import { toEditable, toPlain } from '~/lib/mentions'
 import {
@@ -40,6 +53,11 @@ const proseStyle = {
 function dateOf(day: string): Date {
   const [y = 0, m = 1, d = 1] = day.split('-').map(Number)
   return new Date(y, m - 1, d)
+}
+
+/** `2024-11-07` as "7 Nov", in the reader's language. */
+function shortDay(day: string, language: string): string {
+  return new Intl.DateTimeFormat(language, { day: 'numeric', month: 'short' }).format(dateOf(day))
 }
 
 function Highlights({
@@ -161,7 +179,7 @@ function Prose({
   entry: JournalEntryRow | null
   people: readonly MentionCandidate[]
 }) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const { mutate, mutateAsync } = useWriteJournalEntry()
   const stored = entry?.content ?? ''
   const [draft, setDraft] = useState<string | null>(null)
@@ -263,7 +281,13 @@ function Prose({
           className="-mx-3 cursor-text rounded-xl px-3 py-2 transition-colors hover:bg-[var(--vellum)]/50"
           style={proseStyle}
         >
-          <MarkdownText text={stored} attachments={entry?.attachments ?? []} link />
+          <MarkdownText
+            text={stored}
+            attachments={entry?.attachments ?? []}
+            link
+            day={day}
+            formatDay={(d) => shortDay(d, i18n.language)}
+          />
         </div>
       ) : (
         <button
@@ -297,7 +321,9 @@ const readAsDataUrl = (file: File) =>
   })
 
 function Pictures({ day, entry }: { day: string; entry: JournalEntryRow | null }) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
+  const lineOf = (a: { meta: JournalEntryRow['attachments'][number]['meta'] }) =>
+    fileMetaLine(a.meta, day, (d) => shortDay(d, i18n.language))
   const upload = useUploadJournalAttachment()
   const uploadMedia = useUploadJournalMedia()
   const busy = upload.isPending || uploadMedia.isPending
@@ -347,28 +373,39 @@ function Pictures({ day, entry }: { day: string; entry: JournalEntryRow | null }
     <section>
       <SecLabel style={{ marginBottom: 12 }}>{t('journal.pictures')}</SecLabel>
       <div className={images.length ? 'grid grid-cols-3 gap-2 sm:grid-cols-4' : 'flex'}>
-        {images.map((a) => (
-          <div key={a.id} className="group relative aspect-square overflow-hidden rounded-xl bg-[var(--vellum)]">
-            <a href={a.url} target="_blank" rel="noreferrer" title={a.fileName}>
-              <img
-                src={a.url}
-                alt={a.fileName}
-                loading="lazy"
-                className="absolute inset-0 h-full w-full object-cover"
-              />
-            </a>
-            <button
-              type="button"
-              onClick={() => void del(a.id, a.fileName)}
-              disabled={remove.isPending}
-              aria-label={t('journal.deleteFile', { name: a.fileName })}
-              className="absolute top-1.5 right-1.5 rounded-full p-1.5 transition-opacity md:opacity-0 md:group-hover:opacity-100"
-              style={{ background: 'var(--surface-inverse)', color: 'var(--on-inverse)' }}
-            >
-              <Trash2 className="h-3 w-3" />
-            </button>
-          </div>
-        ))}
+        {images.map((a) => {
+          const line = lineOf(a)
+          return (
+            <div key={a.id} className="group relative aspect-square overflow-hidden rounded-xl bg-[var(--vellum)]">
+              <a href={a.url} target="_blank" rel="noreferrer" title={line || a.fileName}>
+                <img
+                  src={a.url}
+                  alt={line || a.fileName}
+                  loading="lazy"
+                  className="absolute inset-0 h-full w-full object-cover"
+                />
+                {line && (
+                  <span
+                    className="absolute inset-x-0 bottom-0 truncate px-2 pt-4 pb-1.5 text-[11px] transition-opacity md:opacity-0 md:group-hover:opacity-100"
+                    style={{ color: '#fff', background: 'linear-gradient(transparent, rgba(0,0,0,0.6))' }}
+                  >
+                    {line}
+                  </span>
+                )}
+              </a>
+              <button
+                type="button"
+                onClick={() => void del(a.id, a.fileName)}
+                disabled={remove.isPending}
+                aria-label={t('journal.deleteFile', { name: a.fileName })}
+                className="absolute top-1.5 right-1.5 rounded-full p-1.5 transition-opacity md:opacity-0 md:group-hover:opacity-100"
+                style={{ background: 'var(--surface-inverse)', color: 'var(--on-inverse)' }}
+              >
+                <Trash2 className="h-3 w-3" />
+              </button>
+            </div>
+          )
+        })}
         <button
           type="button"
           onClick={() => inputRef.current?.click()}
@@ -402,6 +439,7 @@ function Pictures({ day, entry }: { day: string; entry: JournalEntryRow | null }
                 <a href={a.url} target="_blank" rel="noreferrer" className="truncate underline">
                   {a.fileName}
                 </a>
+                {lineOf(a) && <span className="truncate">{lineOf(a)}</span>}
                 <button
                   type="button"
                   onClick={() => void del(a.id, a.fileName)}
@@ -592,10 +630,64 @@ function Earlier({
   )
 }
 
+/**
+ * What the day carries besides its words, on one quiet line: when it was
+ * written, where, the weather, the steps, and the app it came from.
+ */
+function DayMeta({ meta }: { meta: NonNullable<JournalEntryRow['meta']> }) {
+  const { t, i18n } = useTranslation()
+  const map = meta.place ? mapUrl(meta.place) : null
+  const item = 'inline-flex items-center gap-1.5'
+  const icon = 'h-3.5 w-3.5 shrink-0 text-[var(--ink-4)]'
+  return (
+    <div className="mb-8 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-[var(--ink-3)]">
+      {meta.time && (
+        <span className={item} title={meta.timeZone}>
+          <Clock className={icon} />
+          {t('journal.writtenAt', { time: meta.time })}
+        </span>
+      )}
+      {meta.place && (
+        <span className={item} title={meta.place.name}>
+          <MapPin className={icon} />
+          {map ? (
+            <a
+              href={map}
+              target="_blank"
+              rel="noreferrer"
+              className="underline decoration-[var(--hairline-2)] underline-offset-4 hover:text-[var(--ink)]"
+            >
+              {shortPlace(meta.place.name)}
+            </a>
+          ) : (
+            shortPlace(meta.place.name)
+          )}
+        </span>
+      )}
+      {meta.weather && weatherLabel(meta.weather) && (
+        <span className={item}>
+          <CloudSun className={icon} />
+          {weatherLabel(meta.weather)}
+        </span>
+      )}
+      {meta.steps !== undefined && (
+        <span className={item}>
+          <Footprints className={icon} />
+          {t('journal.steps', { count: meta.steps, formatted: meta.steps.toLocaleString(i18n.language) })}
+        </span>
+      )}
+      {meta.source && (
+        <span className="text-[var(--ink-4)]">{t('journal.importedFrom', { app: sourceName(meta.source.app) })}</span>
+      )}
+    </div>
+  )
+}
+
 function Day({ day, today, people }: { day: string; today: string; people: readonly MentionCandidate[] }) {
   const { t } = useTranslation()
   const { data: entry = null, isPending } = useQuery(journalEntryQueryOptions(day))
   const removeEntry = useDeleteJournalEntry()
+  const write = useWriteJournalEntry()
 
   const deleteDay = async () => {
     if (!confirm(t('journal.confirmDeleteDay'))) return
@@ -608,9 +700,21 @@ function Day({ day, today, people }: { day: string; today: string; people: reado
 
   if (isPending) return <p className="text-sm text-[var(--ink-3)]">{t('common.loading')}</p>
 
+  const tagged = entry?.mentions.filter((m) => m.tagged).map((m) => m.personId) ?? []
+  const untag = async (personId: string) => {
+    try {
+      await write.mutateAsync({ day, people: tagged.filter((id) => id !== personId) })
+    } catch {
+      toast.error(t('common.saveFailed'))
+    }
+  }
+
   return (
     <div className="space-y-10">
-      <Highlights day={day} entry={entry} people={people} />
+      <div>
+        {entry?.meta && <DayMeta meta={entry.meta} />}
+        <Highlights day={day} entry={entry} people={people} />
+      </div>
       <Prose day={day} entry={entry} people={people} />
       <Pictures day={day} entry={entry} />
       {entry && entry.mentions.length > 0 && (
@@ -618,16 +722,34 @@ function Day({ day, today, people }: { day: string; today: string; people: reado
           <SecLabel style={{ marginBottom: 12 }}>{t('journal.people')}</SecLabel>
           <div className="flex flex-wrap gap-2">
             {entry.mentions.map((m) => (
-              <Link
+              <span
                 key={m.personId}
-                to="/app/people"
-                search={{ filter: 'all', person: m.personId }}
-                className="inline-flex items-center gap-2 rounded-full py-1 pr-3 pl-1 text-sm text-[var(--ink)] transition-colors hover:bg-[var(--vellum)]"
+                className="group inline-flex items-center rounded-full text-sm text-[var(--ink)] transition-colors hover:bg-[var(--vellum)]"
                 style={{ border: '1px solid var(--hairline)' }}
               >
-                <Avatar name={m.name} emoji={m.emoji} size="xs" shape="circle" />
-                {m.name}
-              </Link>
+                <Link
+                  to="/app/people"
+                  search={{ filter: 'all', person: m.personId }}
+                  className={`inline-flex items-center gap-2 py-1 pl-1 ${m.tagged ? 'pr-1' : 'pr-3'}`}
+                >
+                  <Avatar name={m.name} emoji={m.emoji} size="xs" shape="circle" />
+                  {m.name}
+                </Link>
+                {m.tagged && (
+                  // Tagged on the day rather than named in it: the only way
+                  // to take them off. A named person goes with their name.
+                  <button
+                    type="button"
+                    onClick={() => void untag(m.personId)}
+                    disabled={write.isPending}
+                    aria-label={t('journal.untag', { name: m.name })}
+                    title={t('journal.untag', { name: m.name })}
+                    className="mr-1.5 rounded-full p-0.5 text-[var(--ink-4)] transition-opacity hover:text-[var(--ink)] md:opacity-0 md:group-hover:opacity-100"
+                  >
+                    <X className="h-3 w-3" />
+                  </button>
+                )}
+              </span>
             ))}
           </div>
         </section>

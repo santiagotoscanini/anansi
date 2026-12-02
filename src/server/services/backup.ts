@@ -122,6 +122,13 @@ export async function exportAll(userId: string) {
 
   const journalEntryRows = await db.select().from(journalEntries).where(eq(journalEntries.userId, userId))
   const journalEntryIds = journalEntryRows.map((e) => e.id)
+  // The people tagged on a day; the ones named in it are read back out of the text.
+  const journalTagRows = journalEntryIds.length
+    ? await db
+        .select({ entryId: journalMentions.entryId, personId: journalMentions.personId })
+        .from(journalMentions)
+        .where(and(inArray(journalMentions.entryId, journalEntryIds), eq(journalMentions.tagged, true)))
+    : []
 
   // An attachment is exported with its parent: a sync item or a journal entry.
   const attachmentsOf = (parentType: string, parentIds: string[]) =>
@@ -309,7 +316,10 @@ export async function exportAll(userId: string) {
     bucketListItems: bucketListRows.map(stripUser),
     bucketListItemPeople: bucketListItemPeopleRows,
     selfListItems: selfListItemRows.map(stripUser),
-    journalEntries: journalEntryRows.map(stripUser),
+    journalEntries: journalEntryRows.map((e) => ({
+      ...stripUser(e),
+      people: journalTagRows.filter((m) => m.entryId === e.id).map((m) => m.personId),
+    })),
     openQuestions: openQuestionRows.map(stripUser),
     openQuestionNotes: openQuestionNoteRows,
     openQuestionGoals: openQuestionGoalRows,
@@ -474,7 +484,7 @@ export async function importAll(userId: string, input: { backup: Backup; confirm
       if (blocks.length) await tx.insert(syncItemBlocks).values(blocks)
       if (b.healthDays.length) await tx.insert(healthDays).values(b.healthDays.map((d) => ({ ...d, userId })))
       if (b.journalEntries.length) {
-        await tx.insert(journalEntries).values(b.journalEntries.map((e) => ({ ...e, userId })))
+        await tx.insert(journalEntries).values(b.journalEntries.map(({ people: _tagged, ...e }) => ({ ...e, userId })))
       }
 
       // Attachments: for every blob in b.files, store a fresh file owned by the
@@ -500,6 +510,7 @@ export async function importAll(userId: string, input: { backup: Backup; confirm
                 fileType: a.fileType,
                 fileId: kept,
                 sizeBytes: a.sizeBytes,
+                meta: a.meta,
                 createdAt: a.createdAt,
               })
               continue
@@ -529,6 +540,7 @@ export async function importAll(userId: string, input: { backup: Backup; confirm
             fileType: a.fileType,
             fileId: file.id,
             sizeBytes: a.sizeBytes,
+            meta: a.meta,
             createdAt: a.createdAt,
           })
         }
@@ -555,11 +567,16 @@ export async function importAll(userId: string, input: { backup: Backup; confirm
         named(i.textContent, ...(blockTexts.get(i.id) ?? [])).map((personId) => ({ weeklySyncItemId: i.id, personId })),
       )
       if (syncMentionRows.length) await tx.insert(syncItemMentions).values(syncMentionRows)
-      const mentionRows = b.journalEntries.flatMap((e) =>
-        mentionedIds([e.content, ...e.highlights].join('\n'))
-          .filter((personId) => restoredPeople.has(personId))
-          .map((personId) => ({ entryId: e.id, personId })),
-      )
+      const mentionRows = b.journalEntries.flatMap((e) => {
+        const tagged = new Set(e.people.filter((personId) => restoredPeople.has(personId)))
+        const named = mentionedIds([e.content, ...e.highlights].join('\n')).filter(
+          (personId) => restoredPeople.has(personId) && !tagged.has(personId),
+        )
+        return [
+          ...[...tagged].map((personId) => ({ entryId: e.id, personId, tagged: true })),
+          ...named.map((personId) => ({ entryId: e.id, personId })),
+        ]
+      })
       if (mentionRows.length) await tx.insert(journalMentions).values(mentionRows)
       if (b.userSelf) await tx.insert(userSelf).values({ ...b.userSelf, userId })
       if (b.taskReferents.length) await tx.insert(taskReferents).values(b.taskReferents)

@@ -517,7 +517,12 @@
     "noResults": "No se encontró nada.",
     "picturesOnly": "Fotos",
     "mediaTooLarge": "{{name}} pesa más de 1 GB",
-    "showMore": "Ver más ({{count}})"
+    "showMore": "Ver más ({{count}})",
+    "writtenAt": "Escrito a las {{time}}",
+    "steps_one": "{{formatted}} paso",
+    "steps_other": "{{formatted}} pasos",
+    "importedFrom": "De {{app}}",
+    "untag": "Quitar a {{name}} de este día"
   },
   "personBids": {
     "sectionTitle": "Próximos gestos",

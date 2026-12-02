@@ -8,16 +8,24 @@
 // People are named in the text as tokens (grammar and the looser forms a
 // writer may use: ~/lib/mentions). Every write links them, and rebuilds
 // `journal_mentions` from the result, which is what answers "where did I
-// write about this person".
+// write about this person". People can also be tagged on a day without being
+// named (`people` on a write): those rows are `tagged` and survive the
+// rebuild.
+//
+// `meta` is what the day carries besides its words (time, place, weather,
+// steps, the app it was imported from: ~/lib/journal-meta). A write that
+// leaves it out keeps it.
 import { and, asc, desc, eq, gte, ilike, inArray, lte, or, sql } from 'drizzle-orm'
 import { db } from '~/lib/data'
 import { attachments, journalEntries, journalMentions, people } from '~/lib/data/schema'
+import { compactMeta, type JournalMeta } from '~/lib/journal-meta'
 import {
   appendJournalEntrySchema,
   journalDaySchema,
   listJournalEntriesSchema,
   uploadJournalAttachmentSchema,
   writeJournalEntrySchema,
+  type AppendJournalEntry,
   type ListJournalEntries,
   type UploadJournalAttachment,
   type WriteJournalEntry,
@@ -43,6 +51,7 @@ async function hydrate(rows: EntryRow[]) {
         personId: people.id,
         name: people.name,
         emoji: people.emoji,
+        tagged: journalMentions.tagged,
       })
       .from(journalMentions)
       .innerJoin(people, eq(journalMentions.personId, people.id))
@@ -60,9 +69,10 @@ async function hydrate(rows: EntryRow[]) {
       day: r.day,
       content: r.content,
       highlights: r.highlights,
+      meta: r.meta ?? null,
       mentions: mentionRows
         .filter((m) => m.entryId === r.id)
-        .map((m) => ({ personId: m.personId, name: m.name, emoji: m.emoji })),
+        .map((m) => ({ personId: m.personId, name: m.name, emoji: m.emoji, tagged: m.tagged })),
       attachments: attachmentRows
         .filter((a) => a.parentId === r.id)
         .map((a) => ({
@@ -71,6 +81,7 @@ async function hydrate(rows: EntryRow[]) {
           fileType: a.fileType,
           url: fileUrl(a.fileId),
           sizeBytes: a.sizeBytes,
+          meta: a.meta ?? null,
           createdAt: a.createdAt,
         })),
       createdAt: r.createdAt,
@@ -133,13 +144,32 @@ export async function list(userId: string, raw: ListJournalEntries = {}): Promis
   return hydrate(rows)
 }
 
-async function save(userId: string, day: string, content: string, highlights: string[]) {
+/** What a write sets besides the words: left out, each stays as it is. */
+type Extras = { meta?: JournalMeta | null; people?: string[] }
+
+/** The tagged ids, each one of the user's people, or a refusal naming the first that is not. */
+async function ownPeople(userId: string, ids: readonly string[]): Promise<string[]> {
+  const unique = [...new Set(ids)]
+  if (unique.length === 0) return []
+  const found = await db
+    .select({ id: people.id })
+    .from(people)
+    .where(and(eq(people.userId, userId), inArray(people.id, unique)))
+  const known = new Set(found.map((p) => p.id))
+  const missing = unique.find((id) => !known.has(id))
+  if (missing) throw new AppError('BAD_REQUEST', `No person with id ${missing}`)
+  return unique
+}
+
+async function save(userId: string, day: string, content: string, highlights: string[], extras: Extras = {}) {
   const existing = await findRow(userId, day)
   const prefer = existing ? mentionedIn(existing.content, ...existing.highlights) : []
   const {
     texts: [text = '', ...items],
     personIds: mentioned,
   } = await linkTexts(userId, [content, ...highlights], prefer)
+  const tagged = extras.people ? await ownPeople(userId, extras.people) : null
+  const meta = extras.meta === undefined ? (existing?.meta ?? null) : compactMeta(extras.meta)
 
   if (text.trim() === '' && items.length === 0) {
     // Nothing left to say. The row goes unless pictures still hang on it.
@@ -158,16 +188,26 @@ async function save(userId: string, day: string, content: string, highlights: st
   const row = await db.transaction(async (tx) => {
     const [saved] = await tx
       .insert(journalEntries)
-      .values({ userId, day, content: text, highlights: items })
+      .values({ userId, day, content: text, highlights: items, meta })
       .onConflictDoUpdate({
         target: [journalEntries.userId, journalEntries.day],
-        set: { content: text, highlights: items, updatedAt: new Date() },
+        set: { content: text, highlights: items, meta, updatedAt: new Date() },
       })
       .returning()
     if (!saved) throw new AppError('INTERNAL_SERVER_ERROR', 'Failed to save the journal entry')
-    await tx.delete(journalMentions).where(eq(journalMentions.entryId, saved.id))
+    // Named people are rebuilt from the text; tagged ones stay unless the
+    // write passed a new set.
+    await tx
+      .delete(journalMentions)
+      .where(and(eq(journalMentions.entryId, saved.id), tagged ? undefined : eq(journalMentions.tagged, false)))
+    if (tagged?.length) {
+      await tx.insert(journalMentions).values(tagged.map((personId) => ({ entryId: saved.id, personId, tagged: true })))
+    }
     if (mentioned.length) {
-      await tx.insert(journalMentions).values(mentioned.map((personId) => ({ entryId: saved.id, personId })))
+      await tx
+        .insert(journalMentions)
+        .values(mentioned.map((personId) => ({ entryId: saved.id, personId })))
+        .onConflictDoNothing()
     }
     return saved
   })
@@ -188,6 +228,7 @@ export async function write(userId: string, raw: WriteJournalEntry): Promise<Jou
     input.day,
     input.content ?? existing?.content ?? '',
     input.highlights ?? existing?.highlights ?? [],
+    { meta: input.meta, people: input.people },
   )
 }
 
@@ -196,7 +237,7 @@ export async function write(userId: string, raw: WriteJournalEntry): Promise<Jou
  * after what is there, `highlights` join the end of the list (one already on
  * it is not repeated).
  */
-export async function append(userId: string, raw: WriteJournalEntry): Promise<JournalEntry | null> {
+export async function append(userId: string, raw: AppendJournalEntry): Promise<JournalEntry | null> {
   const input = appendJournalEntrySchema.parse(raw)
   const existing = await findRow(userId, input.day)
   const before = existing?.content.trimEnd() ?? ''

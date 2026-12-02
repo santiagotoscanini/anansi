@@ -6,6 +6,7 @@ import { localDay, MENTIONS, toolInput } from './fields'
 import { mcpErrorFromUnknown, mcpJsonResult } from '../errors'
 import * as attachments from '~/server/services/attachments'
 import * as journal from '~/server/services/journal'
+import { journalMetaSchema } from '~/lib/journal-meta'
 
 // The journal: one entry per calendar day, written like a diary. This is the
 // surface it was built for: a conversation at the end of the day that ends in
@@ -22,7 +23,7 @@ export function registerJournalTools(server: McpServer, ctx: McpCtx): void {
     {
       title: 'Read a journal day',
       description:
-        "One day of the journal: `content` (the diary text), `highlights` (the day's short list), `mentions` (the people it names) and `attachments` (its pictures and files). Null when nothing was written that day.",
+        "One day of the journal: `content` (the diary text), `highlights` (the day's short list), `meta` (when it was written, where, the weather, the steps, the app it came from; null when unknown), `mentions` (the people it is about: named in the text, or `tagged`) and `attachments` (its pictures and files, each with `meta`: when and where it was taken, a caption). Null when nothing was written that day.",
       inputSchema: toolInput({ day: localDay }),
     },
     async ({ day }) => {
@@ -66,6 +67,19 @@ export function registerJournalTools(server: McpServer, ctx: McpCtx): void {
         day: localDay,
         content: content.optional().describe('The diary text. Replaces the text the day holds.'),
         highlights: highlights.optional().describe("The day's highlights. Replaces the list the day holds."),
+        meta: journalMetaSchema
+          .nullable()
+          .optional()
+          .describe(
+            'What the day carries besides its words, all optional: `time` (HH:MM, when it was written, on the local clock) and `timeZone` (IANA), `place` ({ name, lat, lng }), `weather` ({ condition, tempC, windKph }), `steps`, `source` (the app it was imported from). Replaces the whole; null clears it.',
+          ),
+        people: z
+          .array(z.string())
+          .max(100)
+          .optional()
+          .describe(
+            'Ids of people the day was about without being named in the text (from `list_people`). Replaces the tagged set; people named in the text are always linked anyway.',
+          ),
       }),
       annotations: { destructiveHint: true, idempotentHint: true, openWorldHint: false },
     },

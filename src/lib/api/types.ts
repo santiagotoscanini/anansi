@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { isEmojiGlyph, isOurStorageImageUrl } from '../emoji-utils'
 import { isCalendarDay } from '../journal'
+import { attachmentMetaSchema, journalMetaSchema } from '../journal-meta'
 import { healthDayDataSchema, healthMetricSchema } from '../health'
 import { overlaySchema } from '../overlay'
 import { personalityTestValues } from '../personality'
@@ -536,10 +537,14 @@ export const writeJournalEntrySchema = z.object({
   day: journalDaySchema,
   content: journalContentSchema.optional(),
   highlights: journalHighlightsSchema.optional(),
+  /** When, where, the weather, the steps (~/lib/journal-meta). Replaces the whole; null clears it. */
+  meta: journalMetaSchema.nullable().optional(),
+  /** The people the day was about without being named in it: ids, replacing the tagged set. */
+  people: z.array(z.string().min(1)).max(100).optional(),
 })
 
 /** Additive: `content` becomes a new paragraph at the end, `highlights` join the list. */
-export const appendJournalEntrySchema = writeJournalEntrySchema
+export const appendJournalEntrySchema = writeJournalEntrySchema.pick({ day: true, content: true, highlights: true })
 
 export const listJournalEntriesSchema = z.object({
   from: journalDaySchema.optional(),
@@ -557,6 +562,7 @@ export const uploadJournalAttachmentSchema = z.object({
 })
 
 export type WriteJournalEntry = z.infer<typeof writeJournalEntrySchema>
+export type AppendJournalEntry = z.infer<typeof appendJournalEntrySchema>
 export type ListJournalEntries = z.infer<typeof listJournalEntriesSchema>
 export type UploadJournalAttachment = z.infer<typeof uploadJournalAttachmentSchema>
 
@@ -825,6 +831,7 @@ export const backupAttachmentSchema = z.object({
   // export made since does not, and the import never read it.
   storagePath: z.string().optional(),
   sizeBytes: z.number().int().nullable(),
+  meta: attachmentMetaSchema.nullable().default(null),
   createdAt: z.coerce.date(),
 })
 
@@ -940,6 +947,9 @@ export const backupJournalEntrySchema = z.object({
   day: journalDaySchema,
   content: z.string(),
   highlights: z.array(z.string()),
+  meta: journalMetaSchema.nullable().default(null),
+  // The people tagged on the day (named ones are read back out of the text).
+  people: z.array(z.string()).default([]),
   createdAt: z.coerce.date(),
   updatedAt: z.coerce.date(),
 })

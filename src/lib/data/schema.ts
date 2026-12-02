@@ -1,6 +1,7 @@
 import { createId } from '@paralleldrive/cuid2'
 import { relations, sql } from 'drizzle-orm'
 import type { HealthDayData, HealthMetric } from '../health'
+import type { AttachmentMeta, JournalMeta } from '../journal-meta'
 import type { Overlay } from '../overlay'
 import type { PersonalityDetails, PersonalityTest } from '../personality'
 import {
@@ -481,6 +482,8 @@ export const attachments = pgTable(
       .notNull()
       .references(() => files.id, { onDelete: 'cascade' }),
     sizeBytes: integer('size_bytes'),
+    // When and where it was taken, and a line about it (~/lib/journal-meta).
+    meta: jsonb('meta').$type<AttachmentMeta>(),
     createdAt: timestamp('created_at').notNull().defaultNow(),
   },
   (t) => [index('attachments_parent_idx').on(t.parentType, t.parentId), index('attachments_user_idx').on(t.userId)],
@@ -529,14 +532,17 @@ export const journalEntries = pgTable(
     day: date('day', { mode: 'string' }).notNull(),
     content: text('content').notNull().default(''),
     highlights: jsonb('highlights').$type<string[]>().notNull().default([]),
+    // What the day carries besides its words: the time it was written, the
+    // place, the weather, the steps, the app it came from (~/lib/journal-meta).
+    meta: jsonb('meta').$type<JournalMeta>(),
     ...timestamps,
   },
   (t) => [uniqueIndex('journal_entries_user_day_unique').on(t.userId, t.day)],
 )
 
-// Who an entry mentions: derived from the tokens in its text on every write,
-// never edited by hand. It is the index behind "where did I write about this
-// person". Deleting a person drops the rows; the entry's text keeps the name.
+// Who an entry is about: the people named in its text (derived on every write)
+// and the people tagged on it (`tagged`, kept across writes). It is the index
+// behind "where did I write about this person". Deleting a person drops the rows; the entry's text keeps the name.
 export const journalMentions = pgTable(
   'journal_mentions',
   {
@@ -549,6 +555,9 @@ export const journalMentions = pgTable(
     personId: text('person_id')
       .notNull()
       .references(() => people.id, { onDelete: 'cascade' }),
+    // Tagged by hand rather than named in the text: kept when the text is
+    // rewritten, and set only through `people` on a write.
+    tagged: boolean('tagged').notNull().default(false),
     createdAt: timestamp('created_at').notNull().defaultNow(),
   },
   (t) => [

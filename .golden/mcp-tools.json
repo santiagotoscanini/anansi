@@ -1795,7 +1795,7 @@
     "title": "Read a journal attachment"
   },
   {
-    "description": "One day of the journal: `content` (the diary text), `highlights` (the day's short list), `mentions` (the people it names) and `attachments` (its pictures and files). Null when nothing was written that day.",
+    "description": "One day of the journal: `content` (the diary text), `highlights` (the day's short list), `meta` (when it was written, where, the weather, the steps, the app it came from; null when unknown), `mentions` (the people it is about: named in the text, or `tagged`) and `attachments` (its pictures and files, each with `meta`: when and where it was taken, a caption). Null when nothing was written that day.",
     "execution": {
       "taskSupport": "forbidden"
     },
@@ -4662,6 +4662,104 @@
             "type": "string"
           },
           "maxItems": 50,
+          "type": "array"
+        },
+        "meta": {
+          "anyOf": [
+            {
+              "properties": {
+                "place": {
+                  "properties": {
+                    "lat": {
+                      "maximum": 90,
+                      "minimum": -90,
+                      "type": "number"
+                    },
+                    "lng": {
+                      "maximum": 180,
+                      "minimum": -180,
+                      "type": "number"
+                    },
+                    "name": {
+                      "maxLength": 300,
+                      "minLength": 1,
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "name"
+                  ],
+                  "type": "object"
+                },
+                "source": {
+                  "properties": {
+                    "app": {
+                      "enum": [
+                        "day_one",
+                        "apple_journal",
+                        "obsidian"
+                      ],
+                      "type": "string"
+                    },
+                    "id": {
+                      "maxLength": 200,
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "app"
+                  ],
+                  "type": "object"
+                },
+                "steps": {
+                  "maximum": 500000,
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "time": {
+                  "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+                  "type": "string"
+                },
+                "timeZone": {
+                  "maxLength": 64,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "weather": {
+                  "properties": {
+                    "condition": {
+                      "maxLength": 100,
+                      "minLength": 1,
+                      "type": "string"
+                    },
+                    "tempC": {
+                      "maximum": 70,
+                      "minimum": -90,
+                      "type": "number"
+                    },
+                    "windKph": {
+                      "maximum": 500,
+                      "minimum": 0,
+                      "type": "number"
+                    }
+                  },
+                  "type": "object"
+                }
+              },
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "What the day carries besides its words, all optional: `time` (HH:MM, when it was written, on the local clock) and `timeZone` (IANA), `place` ({ name, lat, lng }), `weather` ({ condition, tempC, windKph }), `steps`, `source` (the app it was imported from). Replaces the whole; null clears it."
+        },
+        "people": {
+          "description": "Ids of people the day was about without being named in the text (from `list_people`). Replaces the tagged set; people named in the text are always linked anyway.",
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 100,
           "type": "array"
         }
       },

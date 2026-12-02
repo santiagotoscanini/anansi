@@ -148,6 +148,13 @@
       "when": 1795736756204,
       "tag": "0020_capture_ticktick_state",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1796180099646,
+      "tag": "0021_journal_meta",
+      "breakpoints": true
     }
   ]
 }

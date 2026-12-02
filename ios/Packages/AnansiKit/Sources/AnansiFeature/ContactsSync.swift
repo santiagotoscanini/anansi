@@ -75,11 +75,18 @@ final class ContactsSync {
     /// The cards that might be this person, best first.
     func suggestions(for person: PersonRef) -> [ContactCardSummary] {
         let linked = Set(people.compactMap(\.contactId))
-        return cards.filter { !linked.contains($0.id) }
-            .map { card in (card, ContactRules.match(personName: person.name, nickname: person.nickname,
-                                                     contactName: card.name, contactNickname: card.nickname)) }
-            .sorted { $0.1 != $1.1 ? $0.1 > $1.1 : $0.0.name.localizedCompare($1.0.name) == .orderedAscending }
-            .map(\.0)
+        let open: [ContactCardSummary] = cards.filter { !linked.contains($0.id) }
+        var scored: [(card: ContactCardSummary, score: Int)] = []
+        for card in open {
+            let score = ContactRules.match(personName: person.name, nickname: person.nickname,
+                                           contactName: card.name, contactNickname: card.nickname)
+            scored.append((card, score))
+        }
+        scored.sort { a, b in
+            if a.score != b.score { return a.score > b.score }
+            return a.card.name.localizedCompare(b.card.name) == .orderedAscending
+        }
+        return scored.map { $0.card }
     }
 
     func link(_ person: PersonRef, to card: ContactCardSummary) async {

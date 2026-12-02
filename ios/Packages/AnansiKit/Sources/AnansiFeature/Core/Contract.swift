@@ -269,6 +269,10 @@ nonisolated struct PersonRef: Codable, Hashable, Sendable, Identifiable {
     var id: String
     var name: String
     var emoji: String?
+    /// What the user calls them.
+    var nickname: String? = nil
+    /// The card in this phone's Contacts the person syncs with (`CNContact.identifier`), nil when none.
+    var contactId: String? = nil
 
     /// The emoji when it is a glyph the phone can draw.
     var glyph: String? { Self.glyph(emoji) }

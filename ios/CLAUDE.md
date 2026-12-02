@@ -156,3 +156,13 @@
   note file its queue lost. `ios-deploy.yml` ad-hoc signs the watch's extension, then the watch app, before the
   phone's bundles, and `scripts/asc-capability.mjs` registers both App IDs. The server shows the device in the Inbox
   and puts "Recorded from my Apple Watch" (or "my iPhone") on the TickTick task.
+- Contacts (`ContactsSync.swift`, pure half in `Core/ContactCard.swift`, the server's merge in `src/lib/contact.ts`):
+  Settings → Contacts asks for access (iOS's limited access: only the cards the user shares, more added with
+  `contactAccessPicker`), links each person to one card (best name match first, `ContactRules.match`) or adds a shared
+  card as a new person. Every sync sends each linked card as it is (`POST /api/v1/people/{id}/contact`) and writes back
+  only the fields the server's answer changes (`ContactRules.changes`, the server's comparison: phones by digits,
+  emails without case, labels never count), so our own write finds nothing to do on the next run. It runs when the
+  app comes forward, after a link and on `CNContactStoreDidChange` (debounced). Contacts' own labels
+  (`_$!<Mobile>!$_`) travel as words ("mobile", `ContactLabels`). `ContactsBridge` is `nonisolated` with
+  `@concurrent` methods; only plain values cross to the main actor. `NSContactsUsageDescription` is in
+  `Config/App.xcconfig`. The link and the last agreed state live on the server (`people.contact_link`).

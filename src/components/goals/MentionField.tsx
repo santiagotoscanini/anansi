@@ -9,6 +9,7 @@ import Avatar from './Avatar'
 export interface MentionCandidate {
   id: string
   name: string
+  nickname?: string | null
   emoji: string | null
 }
 
@@ -91,7 +92,9 @@ export default function MentionField({
   const typed = live ? live.query.trim() : ''
   const matches = live ? rankMentions(people, live.query).slice(0, 6) : []
   // Someone not in People yet can be made from here: the name as typed, sorted later on the board.
-  const canCreate = typed.length >= 2 && !people.some((p) => fold(p.name) === fold(typed))
+  const canCreate =
+    typed.length >= 2 &&
+    !people.some((p) => fold(p.name) === fold(typed) || (!!p.nickname && fold(p.nickname) === fold(typed)))
   const options = matches.length + (canCreate ? 1 : 0)
   const open = options > 0
   const current = Math.min(active, options - 1)
@@ -206,6 +209,7 @@ export default function MentionField({
               >
                 <Avatar name={p.name} emoji={p.emoji} size="xs" shape="circle" />
                 <span className="truncate">{p.name}</span>
+                {p.nickname && <span className="shrink-0 text-[var(--ink-4)]">{p.nickname}</span>}
               </button>
             </li>
           ))}

@@ -49,7 +49,9 @@ struct MainTabs: View {
             // Pulse refreshes itself; the other tabs' data is read again when the app comes forward.
             async let life: Void = LifeStore.shared.load()
             async let goals: Void = GoalsStore.shared.load()
-            _ = await (life, goals)
+            // Linked people and their cards in Contacts, both ways.
+            async let contacts: Void = ContactsSync.shared.syncAll()
+            _ = await (life, goals, contacts)
         }
         .onChange(of: connection.isConnected) { _, connected in
             if !connected {

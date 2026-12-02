@@ -16,6 +16,7 @@ import {
   deletePerson,
   setPersonCategory,
   unarchivePerson,
+  unlinkPersonContact,
   updatePerson,
   uploadPersonImage,
 } from '~/server/fn/people.fn'
@@ -61,6 +62,15 @@ export function useUnarchivePerson() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: (id: string) => unarchivePerson({ data: { id } }),
+    onSuccess: () => invalidatePeople(queryClient),
+  })
+}
+
+/** Stop syncing a person with their card in the iPhone's Contacts; nothing is deleted. */
+export function useUnlinkPersonContact() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (id: string) => unlinkPersonContact({ data: { id } }),
     onSuccess: () => invalidatePeople(queryClient),
   })
 }

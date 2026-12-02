@@ -58,6 +58,7 @@ const SERVER_ROUTES: Record<string, Guard> = {
   'api.v1.me.ts': 'apikey',
   'api.v1.open-questions.ts': 'apikey',
   'api.v1.people.ts': 'apikey',
+  'api.v1.people.$id.contact.ts': 'apikey',
   'api.v1.pulse.ts': 'apikey',
   'api.v1.sync-items.$id.attachments.ts': 'apikey',
   'api.v1.sync-items.$id.ts': 'apikey',

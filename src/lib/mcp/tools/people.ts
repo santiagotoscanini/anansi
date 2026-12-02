@@ -4,10 +4,11 @@ import type { McpCtx } from './types'
 import { isoDate, toolInput } from './fields'
 import { mcpErrorFromUnknown, mcpJsonResult } from '../errors'
 import { createPersonSchema, updatePersonSchema } from '~/lib/api/types'
+import { contactDetailsSchema } from '~/lib/contact'
 import * as mentions from '~/server/services/mentions'
 import * as people from '~/server/services/people'
 
-// People = personal CRM (a reflection surface, not a contact manager). Every
+// People = personal CRM (a reflection surface first, with a contact card). Every
 // person has a `category` (board column) and a set of optional reflection
 // prompts. The DB accepts URLs for `emoji` (photo uploads) but for MCP we
 // reject URLs — the LLM can't construct a valid Supabase Storage URL anyway.
@@ -17,6 +18,13 @@ const emojiGlyph = z
   .regex(/^\S{1,8}$/u, 'emoji glyph only — 1-8 non-whitespace characters')
   .optional()
 const category = z.enum(['to_process', 'exploring', 'long_term', 'context_bound'])
+const nickname = z
+  .string()
+  .max(100)
+  .describe('What the user calls them. `@Nickname` in any text links to them, as their name does.')
+const contact = contactDetailsSchema.describe(
+  'How to reach them: `phones` and `emails` ([{ label, value }], label like "mobile", "home", "work"), `addresses` ([{ label, street, city, state, postalCode, country }]), `organization`, `jobTitle`. Passed whole: it replaces what they had; null clears it. The birthday is an important date labelled "Birthday". A person linked to a card in the iPhone\'s Contacts (`contactLink`) syncs these, the nickname and the birthday both ways.',
+)
 
 export function registerPeopleTools(server: McpServer, ctx: McpCtx): void {
   server.registerTool(
@@ -42,7 +50,7 @@ export function registerPeopleTools(server: McpServer, ctx: McpCtx): void {
     {
       title: 'Get a person',
       description:
-        'Full record for one person — reflection prompts, category, groups. For where the user wrote about them, call `list_person_mentions`.',
+        "Full record for one person: reflection prompts, category, groups, nickname and contact card (phones, emails, addresses, company; `contactLink` when it syncs with the iPhone's Contacts). For where the user wrote about them, call `list_person_mentions`.",
       inputSchema: toolInput({ id: z.string() }),
     },
     async ({ id }) => {
@@ -79,8 +87,10 @@ export function registerPeopleTools(server: McpServer, ctx: McpCtx): void {
         'Add someone to the CRM. `category` is required: to_process (newly captured), exploring (decision pending), long_term (committed), or context_bound (situational ties like coworkers).',
       inputSchema: toolInput({
         name: z.string().min(1),
+        nickname: nickname.optional(),
         emoji: emojiGlyph,
         category,
+        contact: contact.optional(),
         boardOrder: z.number().int().optional(),
         appreciation: z.string().optional().describe('Things you appreciate about this person.'),
         myNeeds: z.string().optional().describe('Your unspoken needs in this relationship.'),
@@ -112,12 +122,14 @@ export function registerPeopleTools(server: McpServer, ctx: McpCtx): void {
     {
       title: 'Update a person',
       description:
-        "Patch a person's fields. `groupIds` REPLACES the group set if passed; omit to leave alone. Use null on `decideBy` to clear it.",
+        "Patch a person's fields. `groupIds` REPLACES the group set if passed; omit to leave alone. Use null on `decideBy` to clear it. `contact` is replaced whole.",
       inputSchema: toolInput({
         id: z.string(),
         name: z.string().min(1).optional(),
+        nickname: nickname.nullable().optional(),
         emoji: emojiGlyph,
         category: category.optional(),
+        contact: contact.nullable().optional(),
         boardOrder: z.number().int().optional(),
         appreciation: z.string().nullable().optional(),
         myNeeds: z.string().nullable().optional(),

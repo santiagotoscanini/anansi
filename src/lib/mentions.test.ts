@@ -1,6 +1,14 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { linkMentions, mentionedIds, mentionSegments, mentionToken, toEditable, toPlain } from './mentions.ts'
+import {
+  linkMentions,
+  mentionedIds,
+  mentionSegments,
+  mentionToken,
+  rankMentions,
+  toEditable,
+  toPlain,
+} from './mentions.ts'
 
 const sofia = { id: 'sofia0000000000000000001', name: 'Sofia' }
 const ana = { id: 'ana000000000000000000001', name: 'Ana' }
@@ -71,4 +79,17 @@ test('the person whose name was typed comes first, then names starting with it, 
     ['Juan', 'Juandi', 'Juanchi', 'Ana Juana'],
   )
   assert.deepEqual(rankMentions(people, 'zz'), [])
+})
+
+test('a nickname links like the name, and the token keeps the name', () => {
+  const people = [
+    { id: 'sofi000001', name: 'Sofía Tejerina', nickname: 'Sofi' },
+    { id: 'bea0000001', name: 'Beatriz', nickname: null },
+  ]
+  assert.equal(linkMentions('with @Sofi today', people).text, 'with @[Sofía Tejerina](person:sofi000001) today')
+  assert.equal(linkMentions('@[sofi]', people).text, '@[Sofía Tejerina](person:sofi000001)')
+  assert.deepEqual(
+    rankMentions(people, 'so').map((p) => p.id),
+    ['sofi000001'],
+  )
 })

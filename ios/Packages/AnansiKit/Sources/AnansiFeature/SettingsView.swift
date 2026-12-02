@@ -109,6 +109,15 @@ struct SettingsView: View {
                 .anansiRow()
 
                 Section {
+                    NavigationLink("Contacts") { ContactsView() }
+                } header: {
+                    Eyebrow(text: "Contacts")
+                } footer: {
+                    Text("Link people to cards in your contacts, and their nickname, phones, emails, addresses and birthday stay in step both ways.")
+                }
+                .anansiRow()
+
+                Section {
                     LabeledContent("Picture cache", value: Wording.fileSize(cacheBytes))
                     Button("Clear picture cache") {
                         cache.clear()

@@ -194,6 +194,18 @@ nonisolated enum API {
 
     static func people() -> Endpoint { get("api/v1/people") }
 
+    /// Someone new, from a card in Contacts: they start in To process.
+    static func createPerson(name: String, nickname: String?) -> Endpoint {
+        send("POST", "api/v1/people", NewPerson(name: name, nickname: nickname))
+    }
+
+    /// One sync with a linked card: the card as it is now; the answer is the card both sides hold now.
+    static func syncContact(personId: String, contactId: String, fields: ContactFields) -> Endpoint {
+        send("POST", "api/v1/people/\(personId)/contact", ContactSyncBody(contactId: contactId, fields: fields))
+    }
+
+    static func unlinkContact(personId: String) -> Endpoint { bare("DELETE", "api/v1/people/\(personId)/contact") }
+
     /// Apple Health, a few days at a time; each day replaces what the server had for it (Core/Health.swift).
     static func sendHealthDays(_ days: [HealthDay]) -> Endpoint {
         send("PUT", "api/v1/health/days", HealthDays(days: days))
@@ -254,6 +266,16 @@ nonisolated enum API {
     static func openQuestions() -> Endpoint { get("api/v1/open-questions") }
 
     // MARK: Bodies
+
+    struct NewPerson: Encodable {
+        var name: String
+        var nickname: String?
+    }
+
+    struct ContactSyncBody: Encodable {
+        var contactId: String
+        var fields: ContactFields
+    }
 
     /// Birth date and life expectancy; a field left nil is left out and stays as it is.
     struct LifeSettingsBody: Encodable {

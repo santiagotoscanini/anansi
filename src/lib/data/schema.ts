@@ -1,6 +1,7 @@
 import { createId } from '@paralleldrive/cuid2'
 import { relations, sql } from 'drizzle-orm'
 import type { HealthDayData, HealthMetric } from '../health'
+import type { ContactDetails, ContactLink } from '../contact'
 import type { AttachmentMeta, JournalMeta } from '../journal-meta'
 import type { Overlay } from '../overlay'
 import type { PersonalityDetails, PersonalityTest } from '../personality'
@@ -500,8 +501,16 @@ export const people = pgTable(
       .notNull()
       .references(() => users.id, { onDelete: 'cascade' }),
     name: text('name').notNull(),
+    // What the user calls them; `@nickname` links to them like their name.
+    nickname: text('nickname'),
     emoji: text('emoji'),
     category: personCategoryEnum('category').notNull(),
+    // How to reach them (~/lib/contact): phones, emails, addresses, company.
+    // The birthday is their "Birthday" important date.
+    contact: jsonb('contact').$type<ContactDetails>(),
+    // The card in the iPhone's Contacts this person syncs with, and the state
+    // both last agreed on (the merge's base). Set by the phone only.
+    contactLink: jsonb('contact_link').$type<ContactLink>(),
     boardOrder: integer('board_order').notNull().default(0),
     appreciation: text('appreciation'),
     myNeeds: text('my_needs'),

@@ -35,7 +35,10 @@ export async function linkTexts(userId: string, texts: readonly string[], prefer
   // Nothing that could be a mention: no people to load, nothing to rewrite.
   if (!texts.some((t) => t.includes('@'))) return { texts: [...texts], personIds: [] as string[] }
 
-  const mine = await db.select({ id: people.id, name: people.name }).from(people).where(eq(people.userId, userId))
+  const mine = await db
+    .select({ id: people.id, name: people.name, nickname: people.nickname })
+    .from(people)
+    .where(eq(people.userId, userId))
   const results = texts.map((t) => linkMentions(t, mine, prefer))
   const unknown = [...new Set(results.flatMap((r) => r.unknownIds))]
   if (unknown.length) {

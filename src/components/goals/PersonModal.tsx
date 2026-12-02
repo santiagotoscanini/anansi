@@ -4,6 +4,7 @@ import { CheckSquare, HelpCircle, Loader2, Mountain, Square, Target, Upload, X }
 import toast from 'react-hot-toast'
 import { useTranslation } from 'react-i18next'
 import type { PersonCategory } from '~/lib/api/types'
+import { contactDetails, type ContactDetails, type ContactLink } from '~/lib/contact'
 import {
   useArchivePerson,
   useCreateGroup,
@@ -19,6 +20,7 @@ import EmojiPickerLazy, { type EmojiClickData } from './EmojiPickerLazy'
 import ColorPicker from './ColorPicker'
 import DatePicker from './DatePicker'
 import PersonBidsSection from './PersonBidsSection'
+import PersonContactFields, { editableContact } from './PersonContactFields'
 import PersonImportantDatesSection from './PersonImportantDatesSection'
 import PersonMentionsSection from './PersonMentionsSection'
 import MentionText from './MentionText'
@@ -26,8 +28,11 @@ import MentionText from './MentionText'
 export type PersonRow = {
   id: string
   name: string
+  nickname?: string | null
   emoji: string | null
   category: PersonCategory
+  contact?: ContactDetails | null
+  contactLink?: ContactLink | null
   boardOrder: number
   appreciation: string | null
   myNeeds: string | null
@@ -109,6 +114,8 @@ export default function PersonModal({ person, defaultCategory, onClose, onSaved 
   const isEdit = !!person
 
   const [name, setName] = useState(person?.name ?? '')
+  const [nickname, setNickname] = useState(person?.nickname ?? '')
+  const [contact, setContact] = useState<ContactDetails>(() => editableContact(person?.contact))
   const [emoji, setEmoji] = useState<string | null>(person?.emoji ?? null)
   const [showEmojiPicker, setShowEmojiPicker] = useState(false)
   const fileInputRef = useRef<HTMLInputElement | null>(null)
@@ -163,6 +170,8 @@ export default function PersonModal({ person, defaultCategory, onClose, onSaved 
 
   const buildPayload = () => ({
     name: name.trim(),
+    nickname: nickname.trim() || null,
+    contact: contactDetails(contact),
     emoji,
     category,
     appreciation: appreciation.trim() || null,
@@ -353,6 +362,19 @@ export default function PersonModal({ person, defaultCategory, onClose, onSaved 
               </div>
             </div>
 
+            {/* Nickname: `@Nickname` links to them too */}
+            <div>
+              <FieldLabel hint={t('personModal.nicknameHint')}>{t('personModal.nickname')}</FieldLabel>
+              <input
+                type="text"
+                value={nickname}
+                onChange={(e) => setNickname(e.target.value)}
+                placeholder={t('personModal.nicknamePlaceholder')}
+                maxLength={100}
+                className={inputClass}
+              />
+            </div>
+
             {/* Category */}
             <div>
               <FieldLabel hint={activeCategoryHint ? t(activeCategoryHint) : undefined}>
@@ -438,6 +460,23 @@ export default function PersonModal({ person, defaultCategory, onClose, onSaved 
                 <DatePicker value={decideBy} onChange={setDecideBy} placeholder={t('personModal.pickDate')} />
               </div>
             )}
+
+            {/* Contact card — quiet section divider */}
+            <div className="pt-2">
+              <div className="mb-4 flex items-center gap-3">
+                <div className="h-px flex-1 bg-[var(--vellum)]" />
+                <span className="text-[10px] tracking-widest text-[var(--ink-4)] uppercase">
+                  {t('personModal.contactSection')}
+                </span>
+                <div className="h-px flex-1 bg-[var(--vellum)]" />
+              </div>
+              <PersonContactFields
+                personId={person?.id}
+                value={contact}
+                link={person?.contactLink}
+                onChange={setContact}
+              />
+            </div>
 
             {/* Reflection — quiet section divider */}
             <div className="pt-2">

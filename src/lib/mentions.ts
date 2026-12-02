@@ -17,6 +17,8 @@
 export interface MentionPerson {
   id: string
   name: string
+  /** What the user calls them: `@Nickname` links to them too (the token keeps the name). */
+  nickname?: string | null
 }
 
 export type MentionSegment = { type: 'text'; text: string } | { type: 'mention'; personId: string; label: string }
@@ -103,8 +105,8 @@ export function linkMentions(
   const byId = new Map(people.map((p) => [p.id, p] as const))
   const byName = new Map<string, MentionPerson[]>()
   for (const p of people) {
-    const key = fold(label(p.name))
-    byName.set(key, [...(byName.get(key) ?? []), p])
+    const keys = new Set([fold(label(p.name)), ...(p.nickname?.trim() ? [fold(label(p.nickname))] : [])])
+    for (const key of keys) byName.set(key, [...(byName.get(key) ?? []), p])
   }
   const pick = (name: string): { person?: MentionPerson; matches: number } => {
     const found = byName.get(fold(name)) ?? []
@@ -181,14 +183,19 @@ export function linkMentions(
  * The people a typed `@query` offers, best first: the one whose name it is,
  * then names that start with it, then names with a word that does.
  */
-export function rankMentions<P extends { name: string }>(people: readonly P[], typed: string): P[] {
+export function rankMentions<P extends { name: string; nickname?: string | null }>(
+  people: readonly P[],
+  typed: string,
+): P[] {
   const query = foldName(typed.trim())
-  const rank = (p: P) => {
-    const name = foldName(p.name)
+  const rankOf = (s: string) => {
+    const name = foldName(s)
     if (name === query) return 0
     if (name.startsWith(query)) return 1
     return name.split(/\s+/).some((w) => w.startsWith(query)) ? 2 : 3
   }
+  // A nickname counts as much as the name.
+  const rank = (p: P) => Math.min(rankOf(p.name), p.nickname ? rankOf(p.nickname) : 3)
   return people
     .map((p) => ({ p, r: rank(p) }))
     .filter((x) => x.r < 3)

@@ -28,3 +28,4 @@ INFOPLIST_KEY_NSHealthUpdateUsageDescription = Anansi does not write to Health. 
 
 // Capture: "Record a thought" records a voice note (16 kHz mono WAV); Anansi's server transcribes it.
 INFOPLIST_KEY_NSMicrophoneUsageDescription = Anansi records the voice notes you capture, to keep them in your inbox with what you said.
+INFOPLIST_KEY_NSContactsUsageDescription = Anansi keeps the contacts you choose in step with the people you track: their nickname, phones, emails, addresses, company and birthday, both ways.

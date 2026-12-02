@@ -11,7 +11,7 @@ import type { MentionCandidate } from './MentionField'
  */
 export function useMentionPeople(): MentionCandidate[] {
   const { data } = useQuery(peopleQueryOptions(false))
-  return (data ?? []).map((p) => ({ id: p.id, name: p.name, emoji: p.emoji }))
+  return (data ?? []).map((p) => ({ id: p.id, name: p.name, nickname: p.nickname, emoji: p.emoji }))
 }
 
 /**

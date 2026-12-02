@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { isEmojiGlyph, isOurStorageImageUrl } from '../emoji-utils'
 import { isCalendarDay } from '../journal'
+import { contactDetailsSchema, contactLinkSchema } from '../contact'
 import { attachmentMetaSchema, journalMetaSchema } from '../journal-meta'
 import { healthDayDataSchema, healthMetricSchema } from '../health'
 import { overlaySchema } from '../overlay'
@@ -154,6 +155,8 @@ export const personCategoryValues = ['to_process', 'exploring', 'long_term', 'co
 export const personSchema = z.object({
   id: z.string(),
   name: z.string().min(1),
+  // What the user calls them: `@nickname` links to them as their name does.
+  nickname: z.string().trim().max(100).nullable().optional(),
   // People accept either an emoji glyph or a people-photos URL we issued
   // ourselves (via people.uploadImage). Pasted external URLs are rejected.
   emoji: emojiOrOurImageSchema.nullable().optional(),
@@ -165,6 +168,8 @@ export const personSchema = z.object({
   selfReflection: z.string().nullable().optional(),
   decideBy: z.coerce.date().nullable().optional(),
   archivedAt: z.coerce.date().nullable().optional(),
+  // Phones, emails, addresses, company (~/lib/contact). Null clears them.
+  contact: contactDetailsSchema.nullable().optional(),
 })
 
 // Living-portrait Self page. Prose fields are stored on user_self; list-shaped
@@ -838,6 +843,9 @@ export const backupAttachmentSchema = z.object({
 export const backupPersonSchema = z.object({
   id: z.string(),
   name: z.string(),
+  nickname: z.string().nullable().default(null),
+  contact: contactDetailsSchema.nullable().default(null),
+  contactLink: contactLinkSchema.nullable().default(null),
   emoji: z.string().nullable(),
   category: z.enum(personCategoryValues),
   boardOrder: z.number().int(),

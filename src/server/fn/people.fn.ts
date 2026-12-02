@@ -81,3 +81,9 @@ export const uploadPersonImage = createServerFn({ method: 'POST' })
     }),
   )
   .handler(({ data, context }) => people.uploadImage(context.userId, data))
+
+/** The person stops syncing with their card in the iPhone's Contacts. */
+export const unlinkPersonContact = createServerFn({ method: 'POST' })
+  .middleware([authMiddleware])
+  .validator(idInput)
+  .handler(({ data, context }) => people.unlinkContact(context.userId, data.id))

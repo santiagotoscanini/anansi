@@ -709,6 +709,168 @@
           ],
           "type": "string"
         },
+        "contact": {
+          "description": "How to reach them: `phones` and `emails` ([{ label, value }], label like \"mobile\", \"home\", \"work\"), `addresses` ([{ label, street, city, state, postalCode, country }]), `organization`, `jobTitle`. Passed whole: it replaces what they had; null clears it. The birthday is an important date labelled \"Birthday\". A person linked to a card in the iPhone's Contacts (`contactLink`) syncs these, the nickname and the birthday both ways.",
+          "properties": {
+            "addresses": {
+              "default": [],
+              "items": {
+                "properties": {
+                  "city": {
+                    "anyOf": [
+                      {
+                        "maxLength": 120,
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "country": {
+                    "anyOf": [
+                      {
+                        "maxLength": 120,
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "label": {
+                    "anyOf": [
+                      {
+                        "maxLength": 60,
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "postalCode": {
+                    "anyOf": [
+                      {
+                        "maxLength": 40,
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "state": {
+                    "anyOf": [
+                      {
+                        "maxLength": 120,
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "street": {
+                    "anyOf": [
+                      {
+                        "maxLength": 400,
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "type": "object"
+              },
+              "maxItems": 10,
+              "type": "array"
+            },
+            "emails": {
+              "default": [],
+              "items": {
+                "properties": {
+                  "label": {
+                    "anyOf": [
+                      {
+                        "maxLength": 60,
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "value": {
+                    "maxLength": 320,
+                    "minLength": 1,
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "value"
+                ],
+                "type": "object"
+              },
+              "maxItems": 30,
+              "type": "array"
+            },
+            "jobTitle": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "organization": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "phones": {
+              "default": [],
+              "items": {
+                "properties": {
+                  "label": {
+                    "anyOf": [
+                      {
+                        "maxLength": 60,
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "value": {
+                    "maxLength": 320,
+                    "minLength": 1,
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "value"
+                ],
+                "type": "object"
+              },
+              "maxItems": 30,
+              "type": "array"
+            }
+          },
+          "type": "object"
+        },
         "decideBy": {
           "description": "Decision deadline (exploring column only).",
           "format": "date-time",
@@ -734,6 +896,11 @@
         },
         "name": {
           "minLength": 1,
+          "type": "string"
+        },
+        "nickname": {
+          "description": "What the user calls them. `@Nickname` in any text links to them, as their name does.",
+          "maxLength": 100,
           "type": "string"
         },
         "selfReflection": {
@@ -1879,7 +2046,7 @@
     "title": "Read one open question in full"
   },
   {
-    "description": "Full record for one person — reflection prompts, category, groups. For where the user wrote about them, call `list_person_mentions`.",
+    "description": "Full record for one person: reflection prompts, category, groups, nickname and contact card (phones, emails, addresses, company; `contactLink` when it syncs with the iPhone's Contacts). For where the user wrote about them, call `list_person_mentions`.",
     "execution": {
       "taskSupport": "forbidden"
     },
@@ -3829,7 +3996,7 @@
       "idempotentHint": false,
       "openWorldHint": false
     },
-    "description": "Patch a person's fields. `groupIds` REPLACES the group set if passed; omit to leave alone. Use null on `decideBy` to clear it.",
+    "description": "Patch a person's fields. `groupIds` REPLACES the group set if passed; omit to leave alone. Use null on `decideBy` to clear it. `contact` is replaced whole.",
     "execution": {
       "taskSupport": "forbidden"
     },
@@ -3860,6 +4027,175 @@
             "context_bound"
           ],
           "type": "string"
+        },
+        "contact": {
+          "anyOf": [
+            {
+              "description": "How to reach them: `phones` and `emails` ([{ label, value }], label like \"mobile\", \"home\", \"work\"), `addresses` ([{ label, street, city, state, postalCode, country }]), `organization`, `jobTitle`. Passed whole: it replaces what they had; null clears it. The birthday is an important date labelled \"Birthday\". A person linked to a card in the iPhone's Contacts (`contactLink`) syncs these, the nickname and the birthday both ways.",
+              "properties": {
+                "addresses": {
+                  "default": [],
+                  "items": {
+                    "properties": {
+                      "city": {
+                        "anyOf": [
+                          {
+                            "maxLength": 120,
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "country": {
+                        "anyOf": [
+                          {
+                            "maxLength": 120,
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "label": {
+                        "anyOf": [
+                          {
+                            "maxLength": 60,
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "postalCode": {
+                        "anyOf": [
+                          {
+                            "maxLength": 40,
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "state": {
+                        "anyOf": [
+                          {
+                            "maxLength": 120,
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "street": {
+                        "anyOf": [
+                          {
+                            "maxLength": 400,
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      }
+                    },
+                    "type": "object"
+                  },
+                  "maxItems": 10,
+                  "type": "array"
+                },
+                "emails": {
+                  "default": [],
+                  "items": {
+                    "properties": {
+                      "label": {
+                        "anyOf": [
+                          {
+                            "maxLength": 60,
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "value": {
+                        "maxLength": 320,
+                        "minLength": 1,
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "value"
+                    ],
+                    "type": "object"
+                  },
+                  "maxItems": 30,
+                  "type": "array"
+                },
+                "jobTitle": {
+                  "anyOf": [
+                    {
+                      "maxLength": 200,
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "organization": {
+                  "anyOf": [
+                    {
+                      "maxLength": 200,
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "phones": {
+                  "default": [],
+                  "items": {
+                    "properties": {
+                      "label": {
+                        "anyOf": [
+                          {
+                            "maxLength": 60,
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "value": {
+                        "maxLength": 320,
+                        "minLength": 1,
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "value"
+                    ],
+                    "type": "object"
+                  },
+                  "maxItems": 30,
+                  "type": "array"
+                }
+              },
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ]
         },
         "decideBy": {
           "anyOf": [
@@ -3908,6 +4244,18 @@
         "name": {
           "minLength": 1,
           "type": "string"
+        },
+        "nickname": {
+          "anyOf": [
+            {
+              "description": "What the user calls them. `@Nickname` in any text links to them, as their name does.",
+              "maxLength": 100,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
         },
         "selfReflection": {
           "anyOf": [

@@ -8,12 +8,12 @@
 //
 // Errors are `{ "error": { "code": "NOT_FOUND", "message": "…" } }` with the
 // matching status. Codes are the service layer's AppErrorCode set.
-import { createWriteStream } from 'node:fs'
+import { stageUpload } from '../storage/media'
+import { storageKey } from '../storage/key'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { Readable, Transform } from 'node:stream'
-import { pipeline } from 'node:stream/promises'
 import type { ReadableStream as WebReadableStream } from 'node:stream/web'
 import { z, ZodError } from 'zod'
 import { MAX_MEDIA_UPLOAD_BYTES, MAX_UPLOAD_BYTES } from '~/lib/image-upload'
@@ -165,9 +165,16 @@ export async function withMediaUpload<T>(
         else done(null, chunk)
       },
     })
-    await pipeline(Readable.fromWeb(request.body as WebReadableStream<Uint8Array>), counted, createWriteStream(path))
-    if (sizeBytes === 0) throw new AppError('BAD_REQUEST', 'Empty upload')
-    return await run({ fileName, fileType, mimeType, path, sizeBytes })
+    return await stageUpload(
+      path,
+      Readable.fromWeb(request.body as WebReadableStream<Uint8Array>),
+      counted,
+      Boolean(storageKey()),
+      async () => {
+        if (sizeBytes === 0) throw new AppError('BAD_REQUEST', 'Empty upload')
+        return await run({ fileName, fileType, mimeType, path, sizeBytes })
+      },
+    )
   } finally {
     await rm(dir, { recursive: true, force: true })
   }

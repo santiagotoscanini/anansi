@@ -15,7 +15,8 @@
 // Extending later: drop new pre-start work here (cache warmups, healthcheck
 // pings, secret rotations…) above the final dynamic import.
 
-import { existsSync } from 'node:fs'
+import { createHmac } from 'node:crypto'
+import { existsSync, readFileSync } from 'node:fs'
 import { drizzle } from 'drizzle-orm/postgres-js'
 import { migrate } from 'drizzle-orm/postgres-js/migrator'
 import postgres from 'postgres'
@@ -56,6 +57,18 @@ if (!migrationsFolder) {
   process.exit(1)
 }
 
+// A deployed server must never quietly fall back to plaintext. Schema-only
+// runs precede the offline data migration and do not serve traffic.
+const migrateOnly = process.env.MIGRATE_ONLY === '1'
+let expected
+if (!migrateOnly) {
+  const path = process.env.ANANSI_KEY_FILE
+  if (!path) throw new Error('ANANSI_KEY_FILE is required')
+  const key = readFileSync(path)
+  if (key.length !== 32) throw new Error('Invalid storage key')
+  expected = createHmac('sha256', key).update('anansi:storage:v1').digest('hex')
+  process.env.ANANSI_ENCRYPTION_REQUIRED = '1'
+}
 console.log('[start] applying migrations…')
 const sql = postgres(DATABASE_URL, {
   // One-shot connection, no need for a pool. `prepare: false` keeps us
@@ -65,6 +78,10 @@ const sql = postgres(DATABASE_URL, {
 })
 try {
   await migrate(drizzle(sql), { migrationsFolder })
+  if (!migrateOnly) {
+    const [state] = await sql`select key_id from storage_state where id=1`
+    if (state?.key_id !== expected) throw new Error('Storage key mismatch or offline migration required')
+  }
   console.log('[start] migrations up to date')
 } catch (err) {
   console.error('[start] migration failed:', err)

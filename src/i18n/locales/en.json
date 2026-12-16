@@ -56,7 +56,10 @@
     "inviteCopy": "Copy code",
     "inviteCopied": "Copied",
     "backups": "Backups",
-    "backupsHelp": "Export everything as a single JSON file (people, goals, syncs, attachments, …). Importing replaces everything in the account, so export first.",
+    "backupsHelp": "Save the key separately. You need it to restore this encrypted backup. Files over 10 MB, avatars and contact photos are excluded.",
+    "generateKey": "Generate backup key",
+    "backupKey": "Backup key · select and copy to your password manager",
+    "savedKey": "I saved this key separately.",
     "exportBackup": "Export backup",
     "importBackup": "Import backup",
     "preparingBackup": "Preparing backup…",
@@ -243,7 +246,9 @@
   },
   "backupImport": {
     "title": "Import backup",
-    "chooseFile": "Choose backup file (.json)",
+    "chooseFile": "Choose backup (.anansi or .json)",
+    "enterKey": "Backup key (leave blank for older JSON files)",
+    "decryptFailed": "Cannot open the backup. Check the key and file.",
     "notValid": "Not a valid backup file",
     "notValidWithDetail": "Not a valid backup file ({{path}}: {{message}})",
     "readFailed": "Failed to read file",
@@ -1354,7 +1359,7 @@
         },
         "privacy": {
           "q": "Who can read what I write?",
-          "a": "You, and whoever administers the server. Traffic is encrypted in transit; the database is not encrypted at rest. The <a>privacy page</a> says exactly what is stored and where."
+          "a": "You and the server administrator. Anansi encrypts uploads and private fields in storage. Some metadata stays visible. See the <a>privacy page</a> for details."
         },
         "nudges": {
           "q": "Will it nag me?",
@@ -1362,7 +1367,7 @@
         },
         "export": {
           "q": "Can I take my data with me?",
-          "a": "Yes. Profile › Backups exports everything as one JSON file, attachments included, and the same file imports back."
+          "a": "Yes. Profile › Backups downloads an encrypted file. Save the backup key separately for import."
         },
         "iphone": {
           "q": "Is there a phone app?",

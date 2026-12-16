@@ -6,7 +6,7 @@
 // Also home to the two person-ownership guards the next-bids, important-dates
 // and bucket-list services share. People own no rows themselves; every child
 // table (next_bids, important_dates, …) proves ownership by joining back here.
-import { and, asc, eq, inArray, ne, sql } from 'drizzle-orm'
+import { and, asc, eq, inArray, ne } from 'drizzle-orm'
 import { db } from '~/lib/data'
 import {
   bucketListItemPeople,
@@ -343,13 +343,11 @@ async function writeFields(person: PersonRow, before: ContactInput, next: Requir
 export async function syncContact(userId: string, personId: string, input: ContactSyncInput) {
   const { contactId, fields } = contactSyncInputSchema.parse(input)
   const person = await ownedPerson(userId, personId)
-  const [taken] = await db
-    .select({ id: people.id, name: people.name })
+  const others = await db
+    .select({ name: people.name, link: people.contactLink })
     .from(people)
-    .where(
-      and(eq(people.userId, userId), ne(people.id, personId), sql`${people.contactLink}->>'contactId' = ${contactId}`),
-    )
-    .limit(1)
+    .where(and(eq(people.userId, userId), ne(people.id, personId)))
+  const taken = others.find((row) => row.link?.contactId === contactId)
   if (taken) throw new AppError('CONFLICT', `That contact is linked to ${taken.name}. Unlink it there first.`)
 
   const anansi = await fieldsOf(person)

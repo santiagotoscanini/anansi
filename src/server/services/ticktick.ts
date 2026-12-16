@@ -2,7 +2,7 @@
 // do. The sync itself is in ~/server/ticktick/ (sync.ts for the rules,
 // runner.ts for when it runs); the OAuth round trip is the two routes under
 // /api/integrations/ticktick/.
-import { and, count, countDistinct, eq, ne, sql } from 'drizzle-orm'
+import { and, eq, ne } from 'drizzle-orm'
 import { z } from 'zod'
 import { db } from '~/lib/data'
 import { tickTickConnections, tickTickLinks } from '~/lib/data/schema'
@@ -64,9 +64,9 @@ async function talking<T>(userId: string, fn: () => Promise<T>): Promise<T> {
 export async function status(userId: string): Promise<TickTickStatus> {
   const conn = await connection(userId)
   // Tasks in the list, and the goals they belong to (a goal is a tag there).
-  const [counts] = conn
+  const links = conn
     ? await db
-        .select({ tasks: count(), goals: countDistinct(sql`${tickTickLinks.snapshot}->>'goal'`) })
+        .select({ snapshot: tickTickLinks.snapshot })
         .from(tickTickLinks)
         .where(
           and(eq(tickTickLinks.userId, userId), eq(tickTickLinks.kind, 'task'), ne(tickTickLinks.remoteState, 'gone')),
@@ -81,7 +81,7 @@ export async function status(userId: string): Promise<TickTickStatus> {
     timeZone: conn?.timeZone ?? null,
     lastSyncedAt: conn?.lastSyncedAt ?? null,
     lastError: conn?.lastError ?? null,
-    linked: { goals: counts?.goals ?? 0, tasks: counts?.tasks ?? 0 },
+    linked: { goals: new Set(links.map((l) => l.snapshot.goal).filter((g) => g != null)).size, tasks: links.length },
   }
 }
 

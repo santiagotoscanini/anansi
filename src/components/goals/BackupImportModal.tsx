@@ -1,3 +1,4 @@
+import { readBackup } from '~/lib/backup-crypto'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useState, useRef } from 'react'
 import { X, AlertTriangle, Upload } from 'lucide-react'
@@ -21,6 +22,7 @@ export default function BackupImportModal({ onClose }: BackupImportModalProps) {
   const importMutation = useMutation({
     mutationFn: (backup: Backup) => importBackup({ data: { backup, confirmReplace: true } }),
   })
+  const [key, setKey] = useState('')
   const fileInputRef = useRef<HTMLInputElement>(null)
   const [parsed, setParsed] = useState<ParsedBackup | null>(null)
   const [parseError, setParseError] = useState<string | null>(null)
@@ -32,8 +34,7 @@ export default function BackupImportModal({ onClose }: BackupImportModalProps) {
     setParseError(null)
     setParsed(null)
     try {
-      const text = await file.text()
-      const json: unknown = JSON.parse(text)
+      const json = await readBackup(file, key.trim())
       const result = backupSchema.safeParse(json)
       if (!result.success) {
         const first = result.error.issues[0]
@@ -48,8 +49,8 @@ export default function BackupImportModal({ onClose }: BackupImportModalProps) {
         return
       }
       setParsed({ backup: result.data, fileName: file.name })
-    } catch (err) {
-      setParseError(err instanceof Error ? err.message : t('backupImport.readFailed'))
+    } catch {
+      setParseError(t('backupImport.decryptFailed'))
     }
   }
 
@@ -102,13 +103,24 @@ export default function BackupImportModal({ onClose }: BackupImportModalProps) {
         {/* File picker */}
         {!parsed && (
           <div className="mb-4">
+            <label className="mb-3 block text-xs">
+              {t('backupImport.enterKey')}
+              <input
+                type="password"
+                autoComplete="off"
+                className="mt-1 block w-full rounded border border-[var(--hairline)] p-2"
+                value={key}
+                onChange={(e) => setKey(e.target.value)}
+              />
+            </label>
             <input
               ref={fileInputRef}
               type="file"
-              accept="application/json"
+              accept=".anansi,.json,application/json"
               className="hidden"
               onChange={(e) => {
                 const file = e.target.files?.[0]
+                e.target.value = ''
                 if (file) void handleFile(file)
               }}
             />

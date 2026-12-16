@@ -1,3 +1,4 @@
+import { encryptBackup, newBackupKey } from '~/lib/backup-crypto'
 import { useMutation, useQueryClient, useSuspenseQuery } from '@tanstack/react-query'
 import { useRef, useState, useSyncExternalStore } from 'react'
 import {
@@ -114,6 +115,8 @@ export default function ProfileModal({ onClose, onImportBackup }: ProfileModalPr
   const [currentPassword, setCurrentPassword] = useState('')
   const [newPassword, setNewPassword] = useState('')
   const [confirmPassword, setConfirmPassword] = useState('')
+  const [backupKey, setBackupKey] = useState('')
+  const [savedKey, setSavedKey] = useState(false)
   const [isExporting, setIsExporting] = useState(false)
 
   // MCP server URL — derived from window.location.origin so it works in dev
@@ -244,18 +247,18 @@ export default function ProfileModal({ onClose, onImportBackup }: ProfileModalPr
   }
 
   const handleExport = async () => {
-    if (isExporting) return
+    if (isExporting || !savedKey || !backupKey) return
     setIsExporting(true)
     toast.loading(t('profile.preparingBackup'), { id: 'backup-export' })
     try {
       // Called directly, not through the query cache: a full account export
       // including file bytes has no business being pinned in memory.
       const backup = await exportBackup()
-      const blob = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' })
+      const blob = await encryptBackup(backup, backupKey)
       const url = URL.createObjectURL(blob)
       const a = document.createElement('a')
       a.href = url
-      a.download = `anansi-backup-${new Date().toISOString().slice(0, 10)}.json`
+      a.download = `anansi-backup-${new Date().toISOString().slice(0, 10)}.anansi`
       document.body.appendChild(a)
       a.click()
       document.body.removeChild(a)
@@ -519,11 +522,34 @@ export default function ProfileModal({ onClose, onImportBackup }: ProfileModalPr
         <div className={sectionClass}>
           <label className={fieldLabel}>{t('profile.backups')}</label>
           <p className="mb-3 text-xs text-[var(--ink-3)]">{t('profile.backupsHelp')}</p>
+          {backupKey ? (
+            <div className="mb-3 space-y-2 text-xs">
+              <label className="block">
+                {t('profile.backupKey')}
+                <input
+                  readOnly
+                  autoComplete="off"
+                  spellCheck={false}
+                  className="block w-full rounded border border-[var(--hairline)] p-2 font-mono"
+                  value={backupKey}
+                  onFocus={(e) => e.currentTarget.select()}
+                />
+              </label>
+              <label className="flex items-center gap-2">
+                <input type="checkbox" checked={savedKey} onChange={(e) => setSavedKey(e.target.checked)} />
+                {t('profile.savedKey')}
+              </label>
+            </div>
+          ) : (
+            <button type="button" className="mb-3 text-xs underline" onClick={() => setBackupKey(newBackupKey())}>
+              {t('profile.generateKey')}
+            </button>
+          )}
           <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
               onClick={() => void handleExport()}
-              disabled={isExporting}
+              disabled={isExporting || !savedKey}
               className="inline-flex items-center gap-1.5 rounded-md border border-[var(--hairline)] bg-[var(--vellum)] px-3 py-1.5 text-xs text-[var(--ink)] transition-all hover:bg-[var(--vellum)] hover:text-[var(--ink)] disabled:opacity-50"
             >
               {isExporting ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Download className="h-3.5 w-3.5" />}
@@ -531,10 +557,7 @@ export default function ProfileModal({ onClose, onImportBackup }: ProfileModalPr
             </button>
             <button
               type="button"
-              onClick={() => {
-                onImportBackup()
-                onClose()
-              }}
+              onClick={onImportBackup}
               className="inline-flex items-center gap-1.5 rounded-md border border-[var(--hairline)] bg-[var(--vellum)] px-3 py-1.5 text-xs text-[var(--ink)] transition-all hover:bg-[var(--vellum)] hover:text-[var(--ink)]"
             >
               <Upload className="h-3.5 w-3.5" /> {t('profile.importBackup')}

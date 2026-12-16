@@ -56,7 +56,10 @@
     "inviteCopy": "Copiar código",
     "inviteCopied": "Copiado",
     "backups": "Copias de seguridad",
-    "backupsHelp": "Exportá todo como un único archivo JSON (personas, objetivos, syncs, adjuntos, …). Importar reemplaza todo lo que hay en la cuenta, así que exportá antes.",
+    "backupsHelp": "Guardá la clave por separado. La necesitás para restaurar esta copia cifrada. Se excluyen archivos de más de 10 MB, avatares y fotos de contactos.",
+    "generateKey": "Generar clave de copia",
+    "backupKey": "Clave de copia · seleccioná y copiá a tu gestor de contraseñas",
+    "savedKey": "Guardé esta clave por separado.",
     "exportBackup": "Exportar copia",
     "importBackup": "Importar copia",
     "preparingBackup": "Preparando copia…",
@@ -243,7 +246,9 @@
   },
   "backupImport": {
     "title": "Importar copia",
-    "chooseFile": "Elegí un archivo de copia (.json)",
+    "chooseFile": "Elegí la copia (.anansi o .json)",
+    "enterKey": "Clave de copia (dejá en blanco para los JSON anteriores)",
+    "decryptFailed": "No se pudo abrir la copia. Revisá la clave y el archivo.",
     "notValid": "No es un archivo de copia válido",
     "notValidWithDetail": "No es un archivo de copia válido ({{path}}: {{message}})",
     "readFailed": "No se pudo leer el archivo",
@@ -1354,7 +1359,7 @@
         },
         "privacy": {
           "q": "¿Quién puede leer lo que escribo?",
-          "a": "Vos, y quien administra el servidor. El tráfico va cifrado en tránsito; la base de datos no está cifrada en reposo. La <a>página de privacidad</a> dice exactamente qué se guarda y dónde."
+          "a": "Vos y quien administra el servidor. Anansi cifra los archivos y los campos privados al guardarlos. Algunos metadatos quedan visibles. Consultá la <a>página de privacidad</a>."
         },
         "nudges": {
           "q": "¿Me va a insistir?",
@@ -1362,7 +1367,7 @@
         },
         "export": {
           "q": "¿Puedo llevarme mis datos?",
-          "a": "Sí. Perfil › Copias de seguridad exporta todo en un único archivo JSON, adjuntos incluidos, y ese mismo archivo se vuelve a importar."
+          "a": "Sí. Perfil › Copias de seguridad descarga un archivo cifrado. Guardá la clave por separado para importar."
         },
         "iphone": {
           "q": "¿Hay app para el teléfono?",

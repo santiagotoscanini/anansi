@@ -18,9 +18,7 @@
 //   - outbound browser requests  → any new CDN / font host / SDK
 //   - the MCP surface            → src/routes/api.mcp.ts, src/lib/mcp/**
 //
-// Two things stated here are deliberately unflattering and must not be
-// softened without the underlying fact changing first: nothing is
-// encrypted at rest, and there is no off-site backup.
+// Keep the limits of application encryption and the local-only snapshots explicit.
 //
 // The footer links are plain <a> rather than router Links. That is a
 // leftover from the dual-stack migration and costs a full page load
@@ -169,9 +167,10 @@ export default function PrivacyContent() {
       <Section title="Encryption">
         <p>In transit, traffic is TLS, and the session cookie is encrypted on top of that.</p>
         <p>
-          At rest, nothing is encrypted. The database is plain Postgres on an unencrypted filesystem, and your uploaded
-          files sit in the object store on that same filesystem with no encryption applied to them. Anyone holding the
-          disks, or holding root on the server, can read all of it. This page is not going to imply otherwise.
+          The production app encrypts file contents and private fields such as journal text, contact details and health
+          readings before storing them. The running server can decrypt them. An administrator or someone who takes
+          control of that server can read them. Identifiers, links between records, activity dates, statuses and file
+          sizes remain visible.
         </p>
       </Section>
 
@@ -183,7 +182,8 @@ export default function PrivacyContent() {
         </p>
         <p>
           That is the entire backup story. There is no off-site copy. One fire, one theft, or one bad command with root
-          takes the original and the replica together. The snapshots are not encrypted either.
+          takes the original and the replica together. Snapshots have no separate encryption. Older snapshots and
+          database logs may still contain plaintext from before migration.
         </p>
       </Section>
 
@@ -210,9 +210,9 @@ export default function PrivacyContent() {
 
       <Section title="Getting your data out">
         <p>
-          Profile → Backups produces a single JSON file holding every row Anansi has for you, with your uploaded files
-          embedded in it. No request, no queue, no waiting. Importing a file replaces your current data with its
-          contents.
+          Profile → Backups encrypts your download in the browser. Keep the key separately. The export omits avatars,
+          contact photos and the contents of files over 10 MB. Importing a backup replaces your current data. Older JSON
+          downloads remain readable without a key.
         </p>
         <p>Every field you can read on a screen is editable on that screen.</p>
       </Section>

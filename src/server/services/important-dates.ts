@@ -3,7 +3,7 @@
 // `next_bids.dueAt`, which is a one-shot deadline.
 //
 // Surfaces in Pulse when the next occurrence is within 30 days.
-import { and, asc, eq } from 'drizzle-orm'
+import { and, eq } from 'drizzle-orm'
 import { db } from '~/lib/data'
 import { importantDates, people } from '~/lib/data/schema'
 import type { CreateImportantDate, UpdateImportantDate } from '~/lib/api/types'
@@ -21,6 +21,10 @@ async function assertOwnsDate(userId: string, id: string) {
   if (!row) throw new AppError('NOT_FOUND', 'Important date not found or access denied')
 }
 
+function calendarOrder(a: { month: number; day: number }, b: { month: number; day: number }) {
+  return a.month - b.month || a.day - b.day
+}
+
 /** Omit `personId` to get every date across all the user's people. */
 export async function list(userId: string, input?: { personId?: string }) {
   if (input?.personId) {
@@ -29,7 +33,7 @@ export async function list(userId: string, input?: { personId?: string }) {
       .select()
       .from(importantDates)
       .where(eq(importantDates.personId, input.personId))
-      .orderBy(asc(importantDates.month), asc(importantDates.day))
+      .then((rows) => rows.sort(calendarOrder))
   }
   // No personId: everything for this user, across all their people. Columns are
   // listed explicitly so the join doesn't widen the row shape with `people`.
@@ -47,7 +51,7 @@ export async function list(userId: string, input?: { personId?: string }) {
     .from(importantDates)
     .innerJoin(people, eq(importantDates.personId, people.id))
     .where(eq(people.userId, userId))
-    .orderBy(asc(importantDates.month), asc(importantDates.day))
+    .then((rows) => rows.sort(calendarOrder))
 }
 
 export async function create(userId: string, input: CreateImportantDate) {

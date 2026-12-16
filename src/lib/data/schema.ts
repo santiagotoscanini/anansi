@@ -7,6 +7,7 @@ import type { Overlay } from '../overlay'
 import type { PersonalityDetails, PersonalityTest } from '../personality'
 import {
   boolean,
+  customType,
   date,
   index,
   integer,
@@ -20,6 +21,17 @@ import {
   uuid,
   type AnyPgColumn,
 } from 'drizzle-orm/pg-core'
+
+// These dates and numbers are encrypted as text at the driver boundary.
+const privateNumber = customType<{ data: number; driverData: string }>({
+  dataType: () => 'text',
+  toDriver: String,
+  fromDriver: Number,
+})
+export const storageState = pgTable('storage_state', {
+  id: integer('id').primaryKey(),
+  keyId: text('key_id').notNull(),
+})
 
 // Enums
 export const importanceEnum = pgEnum('importance', ['Low', 'Medium', 'High'])
@@ -126,8 +138,10 @@ export const users = pgTable('users', {
   // The Life tab: the day the user was born (their own calendar day) and how
   // many years they plan on. Together they are the grid of weeks; a null birth
   // date makes the tab ask for it first.
-  birthDate: date('birth_date', { mode: 'string' }),
-  lifeExpectancyYears: integer('life_expectancy_years').notNull().default(80),
+  birthDate: text('birth_date'),
+  lifeExpectancyYears: privateNumber('life_expectancy_years')
+    .notNull()
+    .$defaultFn(() => 80),
   ...timestamps,
 })
 
@@ -694,9 +708,9 @@ export const importantDates = pgTable(
       .notNull()
       .references(() => people.id, { onDelete: 'cascade' }),
     label: text('label').notNull(),
-    month: integer('month').notNull(),
-    day: integer('day').notNull(),
-    year: integer('year'),
+    month: privateNumber('month').notNull(),
+    day: privateNumber('day').notNull(),
+    year: privateNumber('year'),
     ...timestamps,
   },
   (t) => [index('important_dates_person_idx').on(t.personId)],
@@ -1524,7 +1538,9 @@ export const tickTickConnections = pgTable('ticktick_connections', {
   captureProjectName: text('capture_project_name'),
   // The IANA zone due dates are read in: an Anansi date is a day, a TickTick
   // all-day date is that day's midnight somewhere.
-  timeZone: text('time_zone').notNull().default('UTC'),
+  timeZone: text('time_zone')
+    .notNull()
+    .$defaultFn(() => 'UTC'),
   needsReauth: boolean('needs_reauth').notNull().default(false),
   lastSyncedAt: timestamp('last_synced_at'),
   lastError: text('last_error'),
@@ -1579,8 +1595,8 @@ export const lifeChapters = pgTable(
     emoji: text('emoji'),
     color: text('color').notNull(),
     notes: text('notes'),
-    startDay: date('start_day', { mode: 'string' }),
-    endDay: date('end_day', { mode: 'string' }),
+    startDay: text('start_day'),
+    endDay: text('end_day'),
     ...timestamps,
   },
   (t) => [index('life_chapters_user_idx').on(t.userId)],

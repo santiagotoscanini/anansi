@@ -1027,29 +1027,27 @@ const selectTerm = { id: captureTerms.id, heard: captureTerms.heard, meant: capt
 
 /** The dictionary, by what is heard. */
 export async function listTerms(userId: string) {
-  return await db
-    .select(selectTerm)
-    .from(captureTerms)
-    .where(eq(captureTerms.userId, userId))
-    .orderBy(sql`lower(${captureTerms.heard})`)
+  const rows = await db.select(selectTerm).from(captureTerms).where(eq(captureTerms.userId, userId))
+  return rows.sort((a, b) => a.heard.localeCompare(b.heard))
 }
 
 /** Adds an entry, or changes what an already-listed phrase means (case aside). Applies to transcripts from now on. */
 export async function saveTerm(userId: string, input: CaptureTermInput) {
   const data = captureTermSchema.parse(input)
-  const [same] = await db
-    .select({ id: captureTerms.id })
-    .from(captureTerms)
-    .where(and(eq(captureTerms.userId, userId), sql`lower(${captureTerms.heard}) = lower(${data.heard})`))
-    .limit(1)
-  const [row] = same
-    ? await db
-        .update(captureTerms)
-        .set({ heard: data.heard, meant: data.meant })
-        .where(eq(captureTerms.id, same.id))
-        .returning(selectTerm)
-    : await db.insert(captureTerms).values({ userId, heard: data.heard, meant: data.meant }).returning(selectTerm)
-  return row!
+  return db.transaction(async (tx) => {
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${userId}, 0))`)
+    const terms = await tx.select(selectTerm).from(captureTerms).where(eq(captureTerms.userId, userId))
+    const same = terms.find((t) => t.heard.toLowerCase() === data.heard.toLowerCase())
+
+    const [row] = same
+      ? await tx
+          .update(captureTerms)
+          .set({ heard: data.heard, meant: data.meant })
+          .where(eq(captureTerms.id, same.id))
+          .returning(selectTerm)
+      : await tx.insert(captureTerms).values({ userId, heard: data.heard, meant: data.meant }).returning(selectTerm)
+    return row!
+  })
 }
 
 export async function removeTerm(userId: string, id: string) {

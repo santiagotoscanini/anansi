@@ -15,7 +15,7 @@
 // `meta` is what the day carries besides its words (time, place, weather,
 // steps, the app it was imported from: ~/lib/journal-meta). A write that
 // leaves it out keeps it.
-import { and, asc, desc, eq, gte, ilike, inArray, lte, or, sql } from 'drizzle-orm'
+import { and, asc, desc, eq, gte, inArray, lte, sql } from 'drizzle-orm'
 import { db } from '~/lib/data'
 import { attachments, journalEntries, journalMentions, people } from '~/lib/data/schema'
 import { compactMeta, type JournalMeta } from '~/lib/journal-meta'
@@ -116,7 +116,8 @@ export async function get(userId: string, input: { day: string }): Promise<Journ
  */
 export async function list(userId: string, raw: ListJournalEntries = {}): Promise<JournalEntry[]> {
   const input = listJournalEntriesSchema.parse(raw)
-  const needle = input.query ? `%${input.query.replace(/[\\%_]/g, '\\$&')}%` : null
+  const needle = input.query?.toLowerCase()
+  const limit = input.limit ?? 30
   const rows = await db
     .select()
     .from(journalEntries)
@@ -134,14 +135,17 @@ export async function list(userId: string, raw: ListJournalEntries = {}): Promis
                 .where(eq(journalMentions.personId, input.personId)),
             )
           : undefined,
-        needle
-          ? or(ilike(journalEntries.content, needle), ilike(sql`${journalEntries.highlights}::text`, needle))
-          : undefined,
       ),
     )
     .orderBy(desc(journalEntries.day))
-    .limit(input.limit ?? 30)
-  return hydrate(rows)
+    .limit(needle ? -1 : limit)
+  return hydrate(
+    needle
+      ? rows
+          .filter((row) => [row.content, ...row.highlights].some((value) => value.toLowerCase().includes(needle)))
+          .slice(0, limit)
+      : rows,
+  )
 }
 
 /** What a write sets besides the words: left out, each stays as it is. */

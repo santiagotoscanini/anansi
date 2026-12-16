@@ -17,12 +17,12 @@
 //   - A read comes from the bucket only. A row whose object is missing is a
 //     missing file, logged by key.
 import { createId } from '@paralleldrive/cuid2'
-import { and, eq, inArray, like, or, type AnyColumn } from 'drizzle-orm'
+import { and, eq, inArray } from 'drizzle-orm'
 import { db } from '~/lib/data'
 import { files, people, users } from '~/lib/data/schema'
 import { bucket } from '../bucket'
 import type { Bytes, StoredObject } from '../object-store'
-import { fileKey, fileUrl, parseFileId } from './file-refs'
+import { fileKey, parseFileId } from './file-refs'
 
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0]
 
@@ -93,9 +93,6 @@ export async function discardFiles(ids: readonly string[]): Promise<void> {
   }
 }
 
-/** The column holds this file's URL, with or without a `?v=` cache-bust. */
-const names = (column: AnyColumn, id: string) => or(eq(column, fileUrl(id)), like(column, `${fileUrl(id)}?%`))
-
 /**
  * A column that pointed at a file (users.avatarUrl, people.emoji) no longer
  * does: delete the file, unless it is not one of ours, not this user's, or
@@ -112,9 +109,9 @@ export async function releaseFile(ownerId: string, url: string | null): Promise<
       .where(and(eq(files.id, id), eq(files.ownerId, ownerId)))
       .limit(1)
     if (!owned) return
-    const [person] = await db.select({ id: people.id }).from(people).where(names(people.emoji, id)).limit(1)
-    const [user] = await db.select({ id: users.id }).from(users).where(names(users.avatarUrl, id)).limit(1)
-    if (person || user) return
+    const refs = await db.select({ url: people.emoji }).from(people).where(eq(people.userId, ownerId))
+    const avatars = await db.select({ url: users.avatarUrl }).from(users).where(eq(users.id, ownerId))
+    if ([...refs, ...avatars].some((row) => parseFileId(row.url) === id)) return
     await deleteFiles([id])
   } catch (err) {
     console.error(`[files] could not delete released ${fileKey(id)}:`, err)

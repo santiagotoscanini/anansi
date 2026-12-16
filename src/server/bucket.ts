@@ -1,4 +1,6 @@
-import { memoryObjectStore, objectStoreFromEnv, type ObjectStore } from './object-store'
+import { storageKey } from './storage/key'
+import { mediaStore, type FileStore } from './storage/media'
+import { memoryObjectStore, objectStoreFromEnv } from './object-store'
 
 // Anansi's bucket: the bytes of every uploaded file (services/files.ts says
 // what goes in it). ./object-store is the fleet's canonical S3 module, a
@@ -9,7 +11,7 @@ import { memoryObjectStore, objectStoreFromEnv, type ObjectStore } from './objec
 // `objectStoreFromEnv` checks them itself (all five or none, and a partial set
 // throws naming the missing ones).
 
-const globalForBucket = globalThis as unknown as { anansiBucket?: ObjectStore }
+const globalForBucket = globalThis as unknown as { anansiBucket?: FileStore }
 
 /**
  * The bucket the platform injected, or an in-memory store when there is none
@@ -25,9 +27,9 @@ const globalForBucket = globalThis as unknown as { anansiBucket?: ObjectStore }
  * HMR re-evaluates this module, and a fresh memory store per edit would forget
  * every file uploaded so far.
  */
-export function bucket(): ObjectStore {
+export function bucket(): FileStore {
   if (globalForBucket.anansiBucket) return globalForBucket.anansiBucket
   const store = objectStoreFromEnv(process.env) ?? memoryObjectStore()
-  globalForBucket.anansiBucket = store
-  return store
+  const key = storageKey()
+  return (globalForBucket.anansiBucket = key ? mediaStore(store, key) : store)
 }

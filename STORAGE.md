@@ -31,3 +31,7 @@ Use a protected operator environment. Keep raw keys out of Git, shell arguments,
 ## Local integration check
 
 Run `pnpm exec tsx scripts/check-storage.ts` with PGHOST set to a disposable local Unix socket, PGUSER set to its test owner, DATABASE_URL set to `postgres:///anansi_storage_test`, and a disposable AUTH_SECRET. The database must be empty. This uses synthetic records and an in-memory object store. No production credentials are needed.
+
+## Legacy journal snapshots
+
+The original installation also contains three standalone `_backup_20261202_*` tables owned by the database administrator. After the main seal or rotation, while still offline, run `pnpm exec tsx scripts/legacy-storage.ts seal --offline` or `rotate --offline`, then `pnpm exec tsx scripts/legacy-storage.ts verify`. Use the same key files, PGHOST pointing at the local Unix socket, PGDATABASE and the table owner as PGUSER. These commands apply only to that installation. The script seals every text and JSONB column, including legacy text IDs, with a separate table and column context. Calendar days, timestamps, UUIDs, types and sizes remain visible. To recover an archived value, use `fieldCodec` with the original physical table and column names joined by a dot and the JSON flag set for JSONB.
